@@ -8,7 +8,7 @@ arm64 の [VyOS](https://vyos.io/)（ルータ OS）を Docker で動かすた�
 
 | 値 | 中身 | 状態 |
 | --- | --- | --- |
-| `stream`（本命） | 公式 [VyOS Stream](https://vyos.net/get/stream/) のソース `circinus-<版>.tar.gz` から arm64 の ISO を自分で組む | 下見の段（`stream-src`）まで。組み立てはまだ無い（下の「Stream から組む」） |
+| `stream`（本命） | 公式 [VyOS Stream](https://vyos.net/get/stream/) のソース `circinus-<版>.tar.gz` から arm64 の ISO を自分で組む | 下見の段（`stream-src`：取得、署名の確かめ、展開）まで。この箱で通った。組み立てはまだ無い（下の「Stream から組む」） |
 | `community`（予備、いまの既定） | 有志のビルド [huihuimoe/vyos-arm64-build](https://github.com/huihuimoe/vyos-arm64-build) の rolling の arm64 ISO | 動く。この箱で組めた |
 
 公式の配布物に arm64 の ISO は無い（2026-11-22 時点。Stream は 2026.03、2026.02、2025.11 のどれも generic-amd64 だけ）。なので、公式の Stream から組めるようになるまでは有志の ISO を使う。
@@ -107,7 +107,7 @@ docker run --rm --entrypoint /bin/sh vyos-docker:community-2026.11.20-0805-rolli
 4. `vyos_mirror` をそのローカルのリポジトリに向けて、`build-vyos-image --architecture arm64 generic` で ISO を組む（live-build が chroot と mount を使うので、`--privileged` か BuildKit の `RUN --security=insecure` が要る）。
 5. できた ISO を `/work/vyos.iso` に持つイメージにして、`STREAM_ISO_IMAGE` で `iso-stream` に渡す。
 
-重さの見込み（推論、測っていない）：カーネル、FRR、Kea、Go のエージェント類（telegraf、amazon-*）が大きく、GitHub の arm64 ランナー（4 vCPU、16GB）で合わせて4〜6時間、ジョブの上限（6時間）に当たりうるので、パッケージの組み立てを複数のジョブに分けて成果物で渡す形になりそう。ディスクは、tarball 3.5GB とその展開（`vyos_tarballs` だけで数 GB、Debian の元ソースは開かない）、カーネルの組み立てに 10〜20GB で、ランナーの空き（free-disk-space の後で見る）に収まるかは `stream_probe` のジョブで測る。この箱（2コア）なら倍以上かかる。
+重さの見込み（推論、測っていない）：カーネル、FRR、Kea、Go のエージェント類（telegraf、amazon-*）が大きく、GitHub の arm64 ランナー（4 vCPU、16GB）で合わせて4〜6時間、ジョブの上限（6時間）に当たりうるので、パッケージの組み立てを複数のジョブに分けて成果物で渡す形になりそう。ディスクは、`stream-src` の段をこの箱で通したとき（2026-11-22、13分06秒。うち取得が9分50秒）に、`vyos_tarballs` を展開した層だけで 6.28GB になった（tarball は展開後に消している）。その上にビルド用イメージ、カーネルの組み立て（10〜20GB の見込み、推論）、組んだ deb と ISO が載るので、ランナーの空き（free-disk-space の後で見る）に収まるかは `stream_probe` のジョブで測る。この箱（2コア）なら倍以上かかる（推論）。
 
 ## この箱で組んだ結果（2026-11-22）
 
