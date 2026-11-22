@@ -1,0 +1,42 @@
+# arm64 の VyOS に、Tailscale などのバイナリを足したもの（vyos-docker）。
+# まだ第1段（イメージを作るところ）まで。起動時の見張りとシリアルコンソールの用意（第2段）が済むまで up しない。
+#
+# host ネットワークは使わない。privileged の VyOS が箱の NIC や nftables に触って ssh が切れるのを避けるため、
+# 専用の bridge に置き、外からは IPsec（IKE の UDP 500 と NAT 越えの UDP 4500）だけを渡す。
+# ESP（プロトコル 50）は Docker の ports では渡せないので、IPsec は NAT 越えでしか張れない（README）。
+name: vyos
+
+services:
+  vyos:
+    build:
+      context: .
+      # 版は Dockerfile の ARG が既定。変えるときはここに足すか、docker compose build --build-arg で渡す
+      args:
+        VYOS_SOURCE: ${VYOS_SOURCE:-community}
+        COMMUNITY_RELEASE: ${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
+    image: vyos-docker:${VYOS_SOURCE:-community}-${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
+    container_name: vyos
+    hostname: vyos
+    # 公式の Docker の手順どおり（https://docs.vyos.io/en/latest/installation/virtual/docker.html）
+    privileged: true
+    restart: "no"          # 見張り（第2段）ができるまで勝手に起き直させない
+    volumes:
+      - /lib/modules:/lib/modules:ro
+      # 設定の永続化。/config は /opt/vyatta/etc/config へのリンク（Dockerfile 段2）。版管理の外（.gitignore）
+      - ./config:/opt/vyatta/etc/config
+    ports:
+      - "500:500/udp"
+      - "4500:4500/udp"
+    networks:
+      vyos: {}
+
+networks:
+  vyos:
+    name: vyos
+    driver: bridge
+    # VyOS は IPv6 の有効なネットワークを要る（公式の文書）。daemon.json は触らず、このネットワークだけで有効にする
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+        - subnet: fd00:7679:6f73::/64

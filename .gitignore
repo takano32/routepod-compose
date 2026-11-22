@@ -1,0 +1,9 @@
+# VyOS の設定（config.boot など。秘密を含みうる）
+config/
+# ISO と作業物
+*.iso
+*.iso.minisig
+*.tar
+*.tar.xz
+work/
+.env

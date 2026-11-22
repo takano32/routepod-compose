@@ -1,0 +1,120 @@
+# arm64 のランナーでイメージを組み、ghcr.io に置く。
+# 版は workflow_dispatch の入力で変えられる（既定は Dockerfile の ARG と同じ）。足すバイナリの版は Dockerfile の ARG で変える。
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      vyos_source:
+        description: ISO の出どころ（community = 有志の ISO、stream = 公式 Stream から組んだ ISO。stream はまだ組めない）
+        type: choice
+        options: [community, stream]
+        default: community
+      community_release:
+        description: huihuimoe/vyos-arm64-build のリリースのタグ
+        required: true
+        default: 2026.11.20-0805-rolling
+      stream_version:
+        description: 公式 VyOS Stream の版（stream-src の下見と stream のとき使う）
+        required: true
+        default: "2026.03"
+      stream_probe:
+        description: 公式 Stream のソースを落として署名を確かめ、展開してディスクの減り方を見るだけのジョブも回す
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/vyos-docker
+    steps:
+      - name: Disk before
+        run: df -h
+
+      # ISO（約500MB）と展開した rootfs、それを写したイメージ、足すものの元のイメージが同時に載るので、先に空けておく
+      - uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          preinstalled-runtimes: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false   # 消すと組み立て中のメモリ不足で黙って殺されることがある（action の説明）
+
+      - name: Disk after
+        run: df -h
+
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image name and tag
+        id: name
+        env:
+          SOURCE: ${{ inputs.vyos_source }}
+          COMMUNITY_RELEASE: ${{ inputs.community_release }}
+          STREAM_VERSION: ${{ inputs.stream_version }}
+        run: |
+          echo "image=${IMAGE,,}" >> "$GITHUB_OUTPUT"
+          if [ "$SOURCE" = stream ]; then v="$STREAM_VERSION"; else v="$COMMUNITY_RELEASE"; fi
+          echo "tag=${SOURCE}-${v}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          build-args: |
+            VYOS_SOURCE=${{ inputs.vyos_source }}
+            COMMUNITY_RELEASE=${{ inputs.community_release }}
+            STREAM_VERSION=${{ inputs.stream_version }}
+          tags: ${{ steps.name.outputs.image }}:${{ steps.name.outputs.tag }}
+
+      - name: Disk at the end
+        if: always()
+        run: df -h
+
+  # 公式 Stream のソースを組む前の下見。tarball（約3.5GB）を落として VyOS の鍵で確かめ、VyOS のパッケージのソースを展開する。
+  # 組み立て（パッケージ → ISO）はまだ無い（README「Stream から組む」）
+  stream-probe:
+    if: ${{ inputs.stream_probe }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Disk before
+        run: df -h
+      - uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          preinstalled-runtimes: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+      - name: Disk after
+        run: df -h
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/arm64
+          target: stream-src
+          push: false
+          build-args: |
+            STREAM_VERSION=${{ inputs.stream_version }}
+      - name: Disk at the end
+        if: always()
+        run: df -h
