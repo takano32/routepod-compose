@@ -1,8 +1,20 @@
 # vyos-docker
 
+> **VyOS Networks（vyos.io）とは無関係の、非公式のビルドです。** 「VyOS」と「V」のロゴは VyOS 側の商標・登録商標です（[VyOS の EULA](https://vyos.io/eula) 4）。このリポジトリとイメージの名前は仮で、変えることにしています（下の「VyOS の名前と絵について」）。
+
 arm64 の [VyOS](https://vyos.io/)（ルータ OS）を Docker で動かすためのイメージと compose。VyOS の ISO から rootfs を作るところは、VyOS 公式の [`scripts/iso-to-oci`](https://github.com/vyos/vyos-build/blob/91ccacad5e507a3aa70defe671bb633ceca54c4a/scripts/iso-to-oci) と同じ手直しをマルチステージの Dockerfile に写したもので、`docker import` を使わずに `docker compose build` 1回でイメージになる。そこに Tailscale などのトンネル・メッシュ・DNS のバイナリを、各公式イメージや作者のリリースから `COPY --from` で足してある（既定は全部入り）。
 
 いまは第1段（イメージを作るところ）まで。**VyOS はまだ一度も起こしていない。**
+
+## VyOS の名前と絵について
+
+VyOS の [EULA](https://vyos.io/eula) 4 は、「VyOS」の名前と「V」のロゴを商標とし、「V」のロゴを使った画像（起動画面の絵など）は all rights reserved で、許可なく配る物に入れられないとしている。名前については、改変の有無にかかわらず VyOS の商標を付けて配ることを認めていない。vyos-build の [`LICENSE.artwork`](https://github.com/vyos/vyos-build/blob/91ccacad5e507a3aa70defe671bb633ceca54c4a/LICENSE.artwork) も、自分で組んだイメージを配れるのは、ロゴを含む画像と、利用者に見える VyOS の名前を自分のものに替えたときだけ、と書いている。
+
+このリポジトリでしたこと。
+
+- **絵：** `LICENSE.artwork` が名指しする `splash.png`（`isolinux/` と grub のもの）は ISO の側の物で、この Dockerfile は ISO から `/live/filesystem.squashfs` と `version.json` しか取り出さないので、イメージに入らない。2026.11.20 の squashfs の一覧（約7万6千行）も見たが、VyOS の絵は1枚も無かった（画像は Debian、git、gitweb、htop、Python、squid、GnuPG、nmap の物だけ）。それでも、ISO の版が上がって入ってきたときに配らないよう、rootfs の段で、名前に `vyos` か `splash` を含む画像を消す（消した物はビルドのログに出る）。
+- **名前：** イメージの中に、利用者に見える VyOS の名前が残っている（`/etc/os-release` の `NAME="VyOS"`、`/etc/issue` の「Welcome to VyOS」、EULA の写し `/usr/share/vyos/EULA`、パッケージ名の `vyos-1x` など。ほかにもあるはずで、洗い出しは木曜にする）。これは今回は直していない。このリポジトリの名前と一緒に、木曜に替える予定。それまで、GitHub Container Registry のパッケージ（`ghcr.io/takano32/vyos-docker`）は **private** のままにしてある。名前を替えるまで、組んだイメージは配らない。
+- 「VyOS Networks とは無関係」の明記は、この README の先頭。
 
 ## ISO の出どころ（`VYOS_SOURCE`）
 
@@ -29,7 +41,7 @@ docker compose build --build-arg TAILSCALE_VERSION=v1.106.0
 docker compose build --build-arg ADDONS_EXCLUDE="adguardhome coredns"
 ```
 
-GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組み、`ghcr.io/<owner>/vyos-docker:<出どころ>-<版>` に置く。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。
+GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版、外す物（`addons_exclude`）を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組み、`ghcr.io/<owner>/vyos-docker:<出どころ>-<版>` に置く。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。ghcr のパッケージは、上の「VyOS の名前と絵について」のとおり、名前を替えるまで private にしておく。
 
 ## 組み方
 
@@ -62,7 +74,7 @@ docker run --rm --entrypoint /bin/sh vyos-docker:community-2026.11.20-0805-rolli
 | tailscale | `tailscale`、`tailscaled` | v1.104.7 | `tailscale/tailscale` | 静的 | 公式イメージ（タグで固定） |
 | cloudflared | `cloudflared` | 2026.11.1 | `cloudflare/cloudflared` | 静的 | 同上 |
 | netbird | `netbird` | 0.83.2 | `netbirdio/netbird` | 静的 | 同上（`netbird-entrypoint.sh` はコンテナ用の起動役なので持ってこない） |
-| ngrok | `ngrok` | 3.39.13 | `ngrok/ngrok:<版>-debian` | 静的 | 同上。`/bin/ngrok` が `/nix/store/<ハッシュ>-ngrok-<版>/bin/ngrok` へのリンクなので、段の中でリンクを解いて実体を取る |
+| ngrok | `ngrok` | 3.39.13 | `ngrok/ngrok:<版>-debian` | 静的 | 同上。`/bin/ngrok` が `/nix/store/<ハッシュ>-ngrok-<版>/bin/ngrok` へのリンクなので、段の中でリンクを解いて実体を取る。**ngrok の規約（https://ngrok.com/tos）に従って、各自のアカウントで使う** |
 | frp | `frpc`、`frps` | v0.72.0 | `fatedier/frpc`、`fatedier/frps` | 静的 | 同上 |
 | zrok2 | `zrok2` | 2.0.11 | `openziti/zrok2` | 動的（glibc） | 同上 |
 | chisel | `chisel` | 1.12.0 | `jpillora/chisel` | 静的 | 同上（1.13.0 は GitHub でプレリリースなので使わない） |
@@ -78,7 +90,7 @@ docker run --rm --entrypoint /bin/sh vyos-docker:community-2026.11.20-0805-rolli
 | wstunnel | `wstunnel` | 11.1.0 | [GitHub のリリース](https://github.com/erebe/wstunnel/releases/tag/v11.1.0) `linux_arm64.tar.gz` | 静的 | 作者の `checksums.txt` の sha256 |
 | rathole | `rathole` | v0.5.0 | [GitHub のリリース](https://github.com/rapiz1/rathole/releases/tag/v0.5.0) `aarch64-unknown-linux-musl.zip` | 静的 | 作者がチェックサムも署名も出していないので、2026-11-22 に落としたものの sha256 を Dockerfile に固定（最初に見たものを信じる形） |
 | trippy | `trip` | 0.13.0 | [GitHub のリリース](https://github.com/fujiapple852/trippy/releases/tag/0.13.0) `aarch64-unknown-linux-musl.tar.gz` | 静的 | rathole と同じく sha256 を固定 |
-| zerotier | `zerotier-one`（`zerotier-cli`、`zerotier-idtool` はそこへのリンク） | 1.16.2 | ZeroTier の公式 apt リポジトリ（bookworm、arm64）の deb | 動的 | 固定した鍵で InRelease の署名 → Packages → deb の sha256（apt と同じ鎖）。鍵の指紋 `74A5 E9C4 58E1 A431 F1DA 57A7 1657 1988 23E5 2A61` が download.zerotier.com の鍵と install.zerotier.com に埋め込まれた鍵で同じことを確かめた。公式イメージは 1.14.2 で止まっているので使わない |
+| zerotier | `zerotier-one`（`zerotier-cli`、`zerotier-idtool` はそこへのリンク） | 1.16.2 | ZeroTier の公式 apt リポジトリ（bookworm、arm64）の deb | 動的 | 固定した鍵で InRelease の署名 → Packages → deb の sha256（apt と同じ鎖）。鍵の指紋 `74A5 E9C4 58E1 A431 F1DA 57A7 1657 1988 23E5 2A61` が download.zerotier.com の鍵と install.zerotier.com に埋め込まれた鍵で同じことを確かめた。公式イメージは 1.14.2 で止まっているので使わない。**ライセンスに注意（下の「許諾書とソース」）** |
 
 - **AdGuard Home と CoreDNS は、VyOS の DNS（pdns-recursor）と 53 番がぶつかるので自動では起こさない。**使うなら VyOS の DNS 転送を止めるか、別のポートで待たせる。
 - 動的リンクの zrok2 と ZeroTier が VyOS の rootfs の中で `ldd` を通ることは、組んだイメージで確かめた（下の「この箱で組んだ結果」）。
@@ -89,6 +101,33 @@ docker run --rm --entrypoint /bin/sh vyos-docker:community-2026.11.20-0805-rolli
 | innernet | 最新のリリース（v2.0.0）に成果物が1つも無い |
 | Headscale | Tailscale の調整役のサーバで、この箱の用途に要らない |
 | WireGuard、OpenVPN、strongSwan、iperf、mtr、tcpdump、nmap、socat、stunnel、dnsdist、pdns-recursor、haproxy、nginx、node_exporter、frr_exporter、blackbox_exporter、telegraf など | VyOS が元から持っている |
+
+## 許諾書とソース
+
+足したバイナリは、どれも上流の公式イメージ・公式リリース・公式 apt リポジトリのものを、改変せずに取り出している。許諾書は、イメージの中の `/usr/share/doc/<名前>/` に置いてあり（このリポジトリの `licenses/<名前>/` と同じ。ADDONS_EXCLUDE で外した物の分は消える）、ソースの場所の一覧は `/usr/share/doc/addons-sources/SOURCES.md`（このリポジトリの [`licenses/addons-sources/SOURCES.md`](licenses/addons-sources/SOURCES.md)）にある。許諾書は、各上流のリポジトリの、表の版のタグにあるファイルを写した（2026-11-23）。
+
+| ライセンス | 入っている物 |
+| --- | --- |
+| GPL-3.0 | AdGuard Home、sing-box（追加条項あり。下） |
+| AGPL-3.0 | newt（上流は AGPL-3.0 と商用ライセンスの二本立てと README に書いている） |
+| MPL-2.0 | ZeroTier のコア（下に注意） |
+| Apache-2.0 | cloudflared、frp、zrok2、dnsproxy、coredns、rathole、trippy |
+| MIT | chisel、nebula、gost、bore、sish |
+| BSD-3-Clause | tailscale、netbird（クライアント。リポジトリの LICENSE は、`management/`、`signal/`、`relay/`、`combined/` だけを AGPL-3.0 としている）、wstunnel |
+| プロプライエタリ | ngrok（`/usr/share/doc/ngrok/NOTICE`。上の表のとおり、ngrok の規約に従って各自のアカウントで使う） |
+
+- **GPL-3.0、AGPL-3.0、MPL-2.0 の物のソース：** 無改変の上流のバイナリなので、対応するソースは上流の、表の版のタグ（コミット）の木。URL とコミットは `SOURCES.md` に書いた。ソースは上流のリポジトリにあり、イメージの置き場とは別のサーバになる。上流がタグを消すなどしたら、この案内は当たらなくなる。
+- **sing-box の追加条項：** sing-box のライセンスは GPL-3.0 に「派生物は、同意なしにこのアプリの名前を使えず、関係があるように見せてもいけない」を足している。ここでは sing-box を改変せず、イメージ名にも使っておらず、この README は何が入っているかを示すために名前を書いているだけで、「派生物」に当たらないと読んでいる（推論。法律の助言ではない）。
+- **ZeroTier：** `zerotier-one` 1.16.2 のコアは MPL-2.0 だが、上流の [`LICENSE.txt`](https://github.com/zerotier/ZeroTierOne/blob/1.16.2/LICENSE.txt) は `nonfree/` の部分（ネットワークコントローラ）を別の「ZeroTier Source-Available License」としている。その許諾書（[`nonfree/LICENSE.md`](https://github.com/zerotier/ZeroTierOne/blob/1.16.2/nonfree/LICENSE.md)）は、個人の非商用などだけを許し、営利企業・政府・非営利団体の利用や、「有償か無償かを問わず、製品・基盤・配布物・サービスへの組み込み」を商用利用に含めている。公式の apt の deb は、`debian/rules` が `ZT_NONFREE=1` で組み、取り出した `zerotier-one` に `EmbeddedNetworkController` のシンボルがあるので、**この部分を含んでいる**（2026-11-23 に確かめた）。商用で使う人や、配る人は、ZeroTier と別の契約が要るおそれがある。外したいときは `ADDONS_EXCLUDE=zerotier`。なお deb 自体の `/usr/share/doc/zerotier-one/copyright` は「ZeroTier BSL 1.1」と書いていて、上流のタグの LICENSE とは食い違っている（古いままだと思う（推論））。
+- **依存ライブラリ：** 各バイナリが取り込んでいる Go のモジュールや Rust のクレートの許諾書は、集めていない。上流のタグの `go.mod`、`Cargo.lock` から辿れる。
+
+### VyOS 本体と Debian のパッケージ
+
+rootfs には、Debian bookworm のパッケージと VyOS が組んだパッケージが入っていて、GPL などのものが多い。それぞれの許諾は、イメージの中の `/usr/share/doc/<パッケージ>/copyright` にある（`vyos-1x`、`libvyosconfig0` などで確かめた）。カーネルと `/lib/modules` は、iso-to-oci と同じ手直しで取り除いてあり、イメージに入らない。ソースは、このリポジトリにも、イメージの置き場にも置いていない。次の場所にある。
+
+- Debian のパッケージ：Debian の `deb-src`（bookworm）、または https://sources.debian.org 。パッケージと版は、イメージの中で `dpkg -l` を見る。
+- VyOS が組んだパッケージ：[github.com/vyos](https://github.com/vyos) の各リポジトリ（vyos-build、vyos-1x など）。有志のビルドは、公式の vyos-build と vyos-1x に十数本のパッチを当てたもので、[huihuimoe/vyos-arm64-build](https://github.com/huihuimoe/vyos-arm64-build) にある。ISO の `version.json` の `build_git` は `90740b4e0b396f`。
+- ここに書いた場所は、2026-11-23 に全部を開いて確かめたものではない。足りない物があれば、イメージを配る前に直す。
 
 ## Stream から組む（本命、TODO）
 
@@ -127,6 +166,7 @@ Oracle Cloud A1（aarch64、2コア、11GB、Ubuntu 26.04、Docker 29.10.0）で
 - **第2段（安全策）**：起動のたびに「N 分以内に無事の印が無ければ VyOS を止め、箱のファイアウォールを読み直す」見張り。ssh が死んだときに入る Oracle のシリアルコンソールの用意（Cloud Shell から入る道と、シリアルの上でログインするためのパスワード）。これができるまで `docker compose up` はしない。compose も `restart: "no"` にしてある。
 - **第3段（動作確認）**：専用ネットワークのまま起こし、L2TP/IPsec が張れること、Tailscale のサブネットルータが動くことを確かめる。足したものの systemd の unit や状態の置き場（`/config` の下に持つか）もここで決める。
 - **Stream から組む**：上の TODO。
+- **名前の置き換え（木曜）**：リポジトリ名、イメージ名、イメージの中の VyOS の名前（上の「VyOS の名前と絵について」）。それまで ghcr のパッケージは private。
 
 ## Docker で動かす癖
 
@@ -142,5 +182,6 @@ Oracle Cloud A1（aarch64、2コア、11GB、Ubuntu 26.04、Docker 29.10.0）で
 - `Dockerfile`：マルチステージ（段の説明は先頭のコメント）
 - `compose.yml`：専用の bridge（`vyos`、IPv4 172.31.250.0/24 と IPv6 fd00:7679:6f73::/64。`daemon.json` は触らない）、`privileged`、`/lib/modules:ro`、UDP 500/4500、`./config`
 - `keys/`：固定した公開鍵（huihuimoe の minisign、VyOS の release の minisign、ZeroTier の apt の gpg）
+- `licenses/`：足したバイナリの許諾書（`<名前>/`）と、ソースの場所の一覧（`addons-sources/SOURCES.md`）。ビルドでイメージの `/usr/share/doc/` に入る
 - `.github/workflows/build.yml`：GitHub Actions
 - 版管理の外：`config/`（VyOS の設定。秘密を含みうる）、ISO や tarball、`work/`（作業物）

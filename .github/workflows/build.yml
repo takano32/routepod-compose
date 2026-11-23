@@ -18,6 +18,10 @@ on:
         description: 公式 VyOS Stream の版（stream-src の下見と stream のとき使う）
         required: true
         default: "2026.03"
+      addons_exclude:
+        description: 外す足し物（空白区切り。名前は README の表。例 "zerotier ngrok"）。既定は何も外さない
+        required: false
+        default: ""
       stream_probe:
         description: 公式 Stream のソースを落として署名を確かめ、展開してディスクの減り方を見るだけのジョブも回す
         type: boolean
@@ -80,6 +84,10 @@ jobs:
             VYOS_SOURCE=${{ inputs.vyos_source }}
             COMMUNITY_RELEASE=${{ inputs.community_release }}
             STREAM_VERSION=${{ inputs.stream_version }}
+            ADDONS_EXCLUDE=${{ inputs.addons_exclude }}
+          # パッケージをこのリポジトリにつなぐ印（ghcr の可視性は、名前を替えるまで private のままにする。README）
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           tags: ${{ steps.name.outputs.image }}:${{ steps.name.outputs.tag }}
 
       - name: Disk at the end

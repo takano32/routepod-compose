@@ -5,8 +5,9 @@
 #   iso-stream     公式 VyOS Stream のソースから組んだ arm64 の ISO を受け取る（本命。いまは未完成、README「Stream から組む」）
 #   stream-src     公式 Stream のソースの tarball を落とし、VyOS の公開鍵で minisign の署名を確かめて展開する（組む前段）
 #   iso-community  有志のビルド（huihuimoe/vyos-arm64-build）の arm64 の ISO を落とし、署名を確かめる（予備。いま動くのはこちら）
-#   rootfs         ISO から /live/filesystem.squashfs を抜いて展開し、VyOS 公式の scripts/iso-to-oci と同じ手直しを当てる
-#   addons         公式イメージや作者のリリースから単体のバイナリを取り出す（既定は全部入り。README の表）
+#   rootfs         ISO から /live/filesystem.squashfs を抜いて展開し、VyOS 公式の scripts/iso-to-oci と同じ手直しを当てる。
+#                  VyOS の artwork（ロゴ・起動画面の絵）は配れないので、ここで消す
+#   addons         公式イメージや作者のリリースから単体のバイナリを取り出す（既定は全部入り。README の表）。許諾書も /usr/share/doc/<名前>/ に置く
 #   最後           FROM scratch に rootfs と addons を写す
 #
 # 版を変えるのは下の ARG だけ（docker compose build --build-arg ... か、compose.yml の args）。
@@ -158,6 +159,9 @@ RUN set -eux; \
     install -m 0755 x/usr/sbin/zerotier-one "${B}/zerotier-one"; \
     ln -s zerotier-one "${B}/zerotier-cli"; ln -s zerotier-one "${B}/zerotier-idtool"; \
     cd /; rm -rf /dl
+# 許諾書（licenses/<名前>/ をそのまま /usr/share/doc/<名前>/ へ）と、ソースの場所（licenses/SOURCES.md）。
+# GPL・AGPL・MPL のものはソースの場所の案内もバイナリと同じイメージの中に置く（README「許諾書とソース」）
+COPY licenses/ /out/usr/share/doc/
 # 外すもの（ADDONS_EXCLUDE）を消し、入ったものの一覧を残す
 ARG ADDONS_EXCLUDE
 ARG TAILSCALE_VERSION CLOUDFLARED_VERSION NETBIRD_VERSION NGROK_VERSION FRP_VERSION ZROK2_VERSION CHISEL_VERSION \
@@ -176,6 +180,7 @@ RUN set -eux; \
                          rm -f "${B}/${n}" ;; \
             *) echo "unknown addon in ADDONS_EXCLUDE: ${n}"; exit 1 ;; \
         esac; \
+        rm -rf "/out/usr/share/doc/${n}"; \
     done; \
     mkdir -p /out/usr/local/share/vyos-docker; \
     { for kv in tailscale=${TAILSCALE_VERSION} cloudflared=${CLOUDFLARED_VERSION} netbird=${NETBIRD_VERSION} \
@@ -273,6 +278,13 @@ RUN set -eux; \
     [ "${rc}" -eq 0 ] || [ "${rc}" -eq 2 ]; \
     rm filesystem.squashfs; \
     cp version.json "${R}/.vyos-docker-version.json"; \
+    # VyOS の artwork（「V」のロゴや起動画面の絵）は all rights reserved で、配る物に入れない（VyOS の EULA 4、vyos-build の LICENSE.artwork）。
+    # LICENSE.artwork が名指しする splash.png（isolinux と grub）は ISO の側の物で、この段は squashfs しか取り出さないので入ってこない。
+    # 2026.11.20 の squashfs には VyOS の絵が1枚も無いことを一覧で確かめた（README「VyOS の名前と絵について」）。
+    # 版が上がって入ってきても配らないよう、名前に vyos か splash を含む画像を消す（消したものはビルドのログに出る）
+    find "${R}" -type f \( -iname '*vyos*' -o -iname '*splash*' \) \
+        \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.svg' -o -iname '*.svgz' -o -iname '*.xpm' \
+           -o -iname '*.ico' -o -iname '*.icns' -o -iname '*.bmp' -o -iname '*.gif' -o -iname '*.webp' \) -print -delete; \
     # L108-L109: ロケール
     sed -i 's/^LANG=.*$/LANG=C.UTF-8/' "${R}/etc/default/locale"; \
     # L111-L117: ログイン前の案内
