@@ -13,7 +13,7 @@ VyOS の [EULA](https://vyos.io/eula) 4 は、「VyOS」の名前と「V」の�
 このリポジトリでしたこと。
 
 - **絵：** `LICENSE.artwork` が名指しする `splash.png`（`isolinux/` と grub のもの）は ISO の側の物で、この Dockerfile は ISO から `/live/filesystem.squashfs` と `version.json` しか取り出さないので、イメージに入らない。2026.11.20 の squashfs の一覧（約7万6千行）も見たが、VyOS の絵は1枚も無かった（画像は Debian、git、gitweb、htop、Python、squid、GnuPG、nmap の物だけ）。それでも、ISO の版が上がって入ってきたときに配らないよう、rootfs の段で、名前に `vyos` か `splash` を含む画像を消す（消した物はビルドのログに出る）。
-- **名前：** イメージの中に、利用者に見える VyOS の名前が残っている（`/etc/os-release` の `NAME="VyOS"`、`/etc/issue` の「Welcome to VyOS」、EULA の写し `/usr/share/vyos/EULA`、パッケージ名の `vyos-1x` など。ほかにもあるはずで、洗い出しは木曜にする）。これは今回は直していない。このリポジトリの名前と一緒に、木曜に替える予定。それまで、GitHub Container Registry のパッケージ（`ghcr.io/takano32/vyos-docker`）は **private** のままにしてある。名前を替えるまで、組んだイメージは配らない。
+- **名前：** イメージの中に、利用者に見える VyOS の名前が残っている（`/etc/os-release` の `NAME="VyOS"`、`/etc/issue` の「Welcome to VyOS」、EULA の写し `/usr/share/vyos/EULA`、パッケージ名の `vyos-1x` など。ほかにもあるはずで、洗い出しは木曜にする）。これは今回は直していない。このリポジトリの名前と一緒に、木曜に替える予定。名前を替えるまで、組んだイメージは配らない。**GitHub Container Registry には、いまは何も置いていない。**public のユーザーリポジトリの Actions から push したパッケージは、public で作られた（2026-11-23 に実測。GitHub の[文書](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)は既定を private としているが、そうなった）。文書は、public にしたパッケージを private に戻せないとも書いていて、可視性の変更として説明しているのも画面の操作だけなので、private に直すかわりに、数分でパッケージごと消した。それ以来、workflow は既定では push せず、`push` 入力を付けたときだけ置く。
 - 「VyOS Networks とは無関係」の明記は、この README の先頭。
 
 ## ISO の出どころ（`VYOS_SOURCE`）
@@ -41,7 +41,7 @@ docker compose build --build-arg TAILSCALE_VERSION=v1.106.0
 docker compose build --build-arg ADDONS_EXCLUDE="adguardhome coredns"
 ```
 
-GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版、外す物（`addons_exclude`）を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組み、`ghcr.io/<owner>/vyos-docker:<出どころ>-<版>` に置く。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。ghcr のパッケージは、上の「VyOS の名前と絵について」のとおり、名前を替えるまで private にしておく。
+GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版、外す物（`addons_exclude`）、ghcr に置くか（`push`）を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組む（`push` のときは `ghcr.io/<owner>/vyos-docker:<出どころ>-<版>` に置く）。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。`push` を付けないとき（既定）は、組んだイメージをランナーに取り込み、起こさずに中を見るだけ（許諾書、ソースの案内、VyOS の絵が無いこと、足した物が動くこと）。ghcr に置くのは名前を替えてから（上の「VyOS の名前と絵について」）。
 
 ## 組み方
 
@@ -166,7 +166,7 @@ Oracle Cloud A1（aarch64、2コア、11GB、Ubuntu 26.04、Docker 29.10.0）で
 - **第2段（安全策）**：起動のたびに「N 分以内に無事の印が無ければ VyOS を止め、箱のファイアウォールを読み直す」見張り。ssh が死んだときに入る Oracle のシリアルコンソールの用意（Cloud Shell から入る道と、シリアルの上でログインするためのパスワード）。これができるまで `docker compose up` はしない。compose も `restart: "no"` にしてある。
 - **第3段（動作確認）**：専用ネットワークのまま起こし、L2TP/IPsec が張れること、Tailscale のサブネットルータが動くことを確かめる。足したものの systemd の unit や状態の置き場（`/config` の下に持つか）もここで決める。
 - **Stream から組む**：上の TODO。
-- **名前の置き換え（木曜）**：リポジトリ名、イメージ名、イメージの中の VyOS の名前（上の「VyOS の名前と絵について」）。それまで ghcr のパッケージは private。
+- **名前の置き換え（木曜）**：リポジトリ名、イメージ名、イメージの中の VyOS の名前（上の「VyOS の名前と絵について」）。それまで ghcr には置かない。
 
 ## Docker で動かす癖
 
