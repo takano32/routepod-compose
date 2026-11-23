@@ -1,0 +1,27 @@
+# 一度きりの片付け用。ghcr のパッケージが public で作られてしまったので、名指しで消す。済んだらこのファイルも消す。
+name: delete-package
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 消す ghcr のパッケージ名（コンテナ）
+        required: true
+        default: vyos-docker
+permissions:
+  packages: write
+jobs:
+  delete:
+    runs-on: ubuntu-24.04-arm
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      OWNER: ${{ github.repository_owner }}
+      PKG: ${{ inputs.package }}
+    steps:
+      - name: Delete the package
+        run: |
+          set -x
+          gh api -X DELETE "/users/${OWNER}/packages/container/${PKG}" || gh api -X DELETE "/user/packages/container/${PKG}"
+      - name: Anonymous check (expect 403/404, not 200)
+        run: |
+          tok=$(curl -sS "https://ghcr.io/token?scope=repository:${OWNER}/${PKG}:pull&service=ghcr.io" | jq -r .token)
+          curl -sS -o /dev/null -w 'anonymous tags/list -> %{http_code}\n' -H "Authorization: Bearer ${tok}" "https://ghcr.io/v2/${OWNER}/${PKG}/tags/list"
