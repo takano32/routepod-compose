@@ -4,7 +4,7 @@
 Every binary in `/usr/local/bin` was taken **unmodified** from the upstream's official image, release or apt repository.
 
 - 許諾書は `/usr/share/doc/<名前>/` にあります（Licenses are in `/usr/share/doc/<name>/`）。
-- 実際に入っている版は `/usr/local/share/vyos-docker/addons.txt` にあります（The versions actually built in are listed there）。
+- 実際に入っている版は `/usr/local/share/routepod/addons.txt` にあります（The versions actually built in are listed there）。
 - 下の表は、このリポジトリの既定の版についてのものです。別の版で組んだイメージでは、`addons.txt` の版のタグを上流で見てください（If you built with other versions, use the upstream tag of the version in `addons.txt`）。
 - **GPL-3.0、AGPL-3.0、MPL-2.0 のものの対応するソース（Corresponding Source）は、表の上流のタグ（コミット）です。**
   The Corresponding Source for the GPL-3.0, AGPL-3.0 and MPL-2.0 parts is the upstream tag (commit) in the table.

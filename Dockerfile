@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
 #
-# arm64 の VyOS を Docker で動かすイメージ（vyos-docker）。
+# RoutePod（routepod-docker）＝arm64 の VyOS の rolling をもとに、Docker で動かすイメージ。
+# VyOS Networks とは無関係。配るイメージには VyOS の名前を出さない（rootfs の段で利用者に見える名前を RoutePod に置き換える。README）。
 #
 #   iso-stream     公式 VyOS Stream のソースから組んだ arm64 の ISO を受け取る（本命。いまは未完成、README「Stream から組む」）
 #   stream-src     公式 Stream のソースの tarball を落とし、VyOS の公開鍵で minisign の署名を確かめて展開する（組む前段）
 #   iso-community  有志のビルド（huihuimoe/vyos-arm64-build）の arm64 の ISO を落とし、署名を確かめる（予備。いま動くのはこちら）
 #   rootfs         ISO から /live/filesystem.squashfs を抜いて展開し、VyOS 公式の scripts/iso-to-oci と同じ手直しを当てる。
-#                  VyOS の artwork（ロゴ・起動画面の絵）は配れないので、ここで消す
+#                  VyOS の artwork（ロゴ・起動画面の絵）は配れないので、ここで消す。利用者に見える製品の名前も RoutePod に置き換える
 #   addons         公式イメージや作者のリリースから単体のバイナリを取り出す（既定は全部入り。README の表）。許諾書も /usr/share/doc/<名前>/ に置く
 #   最後           FROM scratch に rootfs と addons を写す
 #
@@ -18,11 +19,13 @@ ARG VYOS_SOURCE=community
 # 公式 VyOS Stream の版（https://vyos.net/get/stream/ の circinus-<版>.tar.gz）
 ARG STREAM_VERSION=2026.03
 # iso-stream が受け取る、/work/vyos.iso を持ったイメージ（Stream から組む手順ができたらそこで作る）
-ARG STREAM_ISO_IMAGE=vyos-docker-stream-iso:${STREAM_VERSION}
+ARG STREAM_ISO_IMAGE=routepod-stream-iso:${STREAM_VERSION}
 # huihuimoe/vyos-arm64-build のリリースのタグ（= ISO の名前の版の部分）
 ARG COMMUNITY_RELEASE=2026.11.20-0805-rolling
 # 取得と展開に使う道具の土台
 ARG BUILDER_IMAGE=debian:trixie-slim
+# イメージの中の os-release と案内に出す、このプロジェクトの場所
+ARG ROUTEPOD_URL=https://github.com/takano32/routepod-docker
 
 # 足すもの。どれも 2026-11-22 時点の最新の安定版で固定する（latest や dev、nightly、rc には頼らない）
 ARG TAILSCALE_VERSION=v1.104.7
@@ -70,7 +73,7 @@ FROM ekzhang/bore:${BORE_VERSION} AS src-bore
 FROM antoniomika/sish:${SISH_VERSION} AS src-sish
 
 # ---------------------------------------------------------------------------
-# addons: バイナリを /out/usr/local/bin に集める。VyOS の段ではこれを / に重ねるだけ
+# addons: バイナリを /out/usr/local/bin に集める。最後の段ではこれを / に重ねるだけ
 # ---------------------------------------------------------------------------
 FROM ${BUILDER_IMAGE} AS addons
 RUN apt-get update \
@@ -182,7 +185,7 @@ RUN set -eux; \
         esac; \
         rm -rf "/out/usr/share/doc/${n}"; \
     done; \
-    mkdir -p /out/usr/local/share/vyos-docker; \
+    mkdir -p /out/usr/local/share/routepod; \
     { for kv in tailscale=${TAILSCALE_VERSION} cloudflared=${CLOUDFLARED_VERSION} netbird=${NETBIRD_VERSION} \
                ngrok=${NGROK_VERSION} frp=${FRP_VERSION} zrok2=${ZROK2_VERSION} chisel=${CHISEL_VERSION} \
                newt=${NEWT_VERSION} nebula=${NEBULA_VERSION} dnsproxy=${DNSPROXY_VERSION} gost=${GOST_VERSION} \
@@ -190,7 +193,7 @@ RUN set -eux; \
                bore=${BORE_VERSION} sish=${SISH_VERSION} wstunnel=${WSTUNNEL_VERSION} rathole=${RATHOLE_VERSION} \
                trippy=${TRIPPY_VERSION} zerotier=${ZEROTIER_VERSION}; do \
           case " ${ADDONS_EXCLUDE} " in *" ${kv%%=*} "*) ;; *) echo "${kv}" ;; esac; \
-      done; } > /out/usr/local/share/vyos-docker/addons.txt; \
+      done; } > /out/usr/local/share/routepod/addons.txt; \
     chmod 0755 "${B}"/*; ls -l "${B}"
 
 # ---------------------------------------------------------------------------
@@ -260,6 +263,7 @@ FROM iso-${VYOS_SOURCE} AS iso
 # この段のあとで COPY する形に置き換えたので写していない。
 # ---------------------------------------------------------------------------
 FROM ${BUILDER_IMAGE} AS rootfs
+ARG ROUTEPOD_URL
 RUN apt-get update \
     && apt-get install -y --no-install-recommends xorriso squashfs-tools jq \
     && rm -rf /var/lib/apt/lists/*
@@ -277,7 +281,7 @@ RUN set -eux; \
     rc=0; unsquashfs -follow -dest "${R}" filesystem.squashfs >/dev/null || rc=$?; \
     [ "${rc}" -eq 0 ] || [ "${rc}" -eq 2 ]; \
     rm filesystem.squashfs; \
-    cp version.json "${R}/.vyos-docker-version.json"; \
+    cp version.json "${R}/.routepod-upstream-version.json"; \
     # VyOS の artwork（「V」のロゴや起動画面の絵）は all rights reserved で、配る物に入れない（VyOS の EULA 4、vyos-build の LICENSE.artwork）。
     # LICENSE.artwork が名指しする splash.png（isolinux と grub）は ISO の側の物で、この段は squashfs しか取り出さないので入ってこない。
     # 2026.11.20 の squashfs には VyOS の絵が1枚も無いことを一覧で確かめた（README「VyOS の名前と絵について」）。
@@ -287,9 +291,46 @@ RUN set -eux; \
            -o -iname '*.ico' -o -iname '*.icns' -o -iname '*.bmp' -o -iname '*.gif' -o -iname '*.webp' \) -print -delete; \
     # L108-L109: ロケール
     sed -i 's/^LANG=.*$/LANG=C.UTF-8/' "${R}/etc/default/locale"; \
-    # L111-L117: ログイン前の案内
-    printf 'Welcome to VyOS - \\n \\l\n\n' > "${R}/etc/issue"; \
+    # L111-L117: ログイン前の案内（名前は RoutePod に替える）
+    printf 'Welcome to RoutePod - \\n \\l\n\n' > "${R}/etc/issue"; \
     : > "${R}/etc/issue.net"; \
+    # 利用者に見える製品の名前を RoutePod に替える（VyOS の EULA 4 が、VyOS の商標を付けたままの配布を認めないため。README）。
+    # 替えるのは表示の文字列だけ。パッケージ名、コマンド名、設定ツリー、上流の著作権表示、version.json は替えない（動かなくなるのと、出どころの表示を残すため）。
+    # 上流の文字列が変わって置き換えが空振りしたら、下の確かめでビルドが止まる。
+    # os-release: 名前と ID を替え、VyOS の窓口の URL をこのプロジェクトのものにする（VyOS のコードは os-release を読まない。2026-11-27 に grep で確かめた）
+    sed -i -e 's/^PRETTY_NAME="VyOS /PRETTY_NAME="RoutePod /' -e 's/^NAME="VyOS"$/NAME="RoutePod"/' \
+        -e 's/^ID=vyos$/ID=routepod\nID_LIKE=debian/' \
+        -e '/^HOME_URL=/d' -e '/^SUPPORT_URL=/d' -e '/^BUG_REPORT_URL=/d' -e '/^DOCUMENTATION_URL=/d' -e '/^$/d' "${R}/etc/os-release"; \
+    printf 'HOME_URL="%s"\nBUG_REPORT_URL="%s/issues"\nDOCUMENTATION_URL="%s#readme"\n' \
+        "${ROUTEPOD_URL}" "${ROUTEPOD_URL}" "${ROUTEPOD_URL}" >> "${R}/etc/os-release"; \
+    # 起動のたびに /etc/issue を書き直す既定の文字列（system login banner を設定していないとき）
+    sed -i "s/'issue': 'Welcome to VyOS - /'issue': 'Welcome to RoutePod - /" "${R}/usr/libexec/vyos/conf_mode/system_login_banner.py"; \
+    # ログイン後の案内（/etc/motd の元）。V の形の文字の飾りも外す
+    printf '%s\n' 'Welcome to RoutePod!' '' '   RoutePod {{ version_data.version }}' '   {{ version_data.release_train }}' '' \
+        " * Project:        ${ROUTEPOD_URL}" '' \
+        'You can change this banner using "set system login banner post-login" command.' '' \
+        'RoutePod includes multiple components; you can check individual component' \
+        'licenses under /usr/share/doc/*/copyright' > "${R}/usr/share/vyos/templates/login/default_motd.j2"; \
+    sed -i 's/This VyOS system/This RoutePod system/' "${R}/usr/share/vyos/templates/login/motd_vyos_nonproduction.j2"; \
+    # show version の1行目
+    sed -i 's/^Version:          VyOS {{version}}$/Version:          RoutePod {{version}}/' "${R}/usr/libexec/vyos/op_mode/version.py"; \
+    # 外の機器に名乗る名前（SNMP の sysDescr、LLDP の platform と description）
+    sed -i 's/^sysDescr VyOS /sysDescr RoutePod /' "${R}/usr/share/vyos/templates/snmp/etc.snmpd.conf.j2"; \
+    sed -i -e 's/^configure system platform VyOS$/configure system platform RoutePod/' \
+        -e 's/^configure system description "VyOS /configure system description "RoutePod /' "${R}/usr/share/vyos/templates/lldp/vyos.conf.j2"; \
+    # 最初の起動の設定のホスト名（プロンプトの @ の後ろ）。ログインの利用者名 vyos は替えない（VyOS の手順と既定の設定がこの名前を前提にする）
+    sed -i 's/^    host-name "vyos"$/    host-name "routepod"/' "${R}/usr/share/vyos/config.boot.default"; \
+    # 確かめ: 替えたものに VyOS の名前が残っていないこと、新しい名前が入ったこと
+    if grep -i vyos "${R}/etc/os-release" "${R}/etc/issue" "${R}/usr/share/vyos/templates/login/default_motd.j2" "${R}/usr/share/vyos/templates/login/motd_vyos_nonproduction.j2"; then \
+        echo "the VyOS name is left (above)"; exit 1; fi; \
+    grep -qx 'NAME="RoutePod"' "${R}/etc/os-release"; grep -qx 'ID=routepod' "${R}/etc/os-release"; \
+    grep -qF "'issue': 'Welcome to RoutePod - " "${R}/usr/libexec/vyos/conf_mode/system_login_banner.py"; \
+    grep -qF 'This RoutePod system' "${R}/usr/share/vyos/templates/login/motd_vyos_nonproduction.j2"; \
+    grep -qxF 'Version:          RoutePod {{version}}' "${R}/usr/libexec/vyos/op_mode/version.py"; \
+    grep -qx 'sysDescr RoutePod {{ version }}' "${R}/usr/share/vyos/templates/snmp/etc.snmpd.conf.j2"; \
+    grep -qx 'configure system platform RoutePod' "${R}/usr/share/vyos/templates/lldp/vyos.conf.j2"; \
+    grep -qF 'configure system description "RoutePod ' "${R}/usr/share/vyos/templates/lldp/vyos.conf.j2"; \
+    grep -qx '    host-name "routepod"' "${R}/usr/share/vyos/config.boot.default"; \
     # L119-L133: コンテナで要らない・害のある unit を mask
     for unit in getty.target auditd.service atopacct.service; do \
         ln -sf /dev/null "${R}/etc/systemd/system/${unit}"; \

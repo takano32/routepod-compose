@@ -19,7 +19,7 @@ on:
         required: true
         default: "2026.03"
       push:
-        description: ghcr.io に置く。public のリポジトリから置いたパッケージは public で作られる（2026-11-23 に実測）ので、名前を替えるまで付けない（README）
+        description: ghcr.io に置く。public のリポジトリから置いたパッケージは public で作られる（2026-11-23 に実測）ので、takano32 の確かめが済むまで付けない（README）
         type: boolean
         default: false
       addons_exclude:
@@ -39,7 +39,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04-arm
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/vyos-docker
+      IMAGE: ghcr.io/${{ github.repository_owner }}/routepod-docker
     steps:
       - name: Disk before
         run: df -h
@@ -107,7 +107,7 @@ jobs:
           docker image ls "${IMAGE_REF}"
           docker run --rm --network none --entrypoint /bin/sh "${IMAGE_REF}" -c '
             set -eu
-            echo "--- addons.txt"; cat /usr/local/share/vyos-docker/addons.txt
+            echo "--- addons.txt"; cat /usr/local/share/routepod/addons.txt
             echo "--- /usr/share/doc (licenses)"; ls /usr/share/doc/addons-sources /usr/share/doc/sing-box /usr/share/doc/adguardhome /usr/share/doc/newt /usr/share/doc/zerotier /usr/share/doc/ngrok
             echo "--- images named vyos or splash (expect none)"
             find / -xdev -type f \( -iname "*vyos*" -o -iname "*splash*" \) \( -iname "*.png" -o -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.svg" -o -iname "*.xpm" -o -iname "*.ico" -o -iname "*.bmp" -o -iname "*.gif" -o -iname "*.webp" \)
