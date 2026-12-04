@@ -39,7 +39,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04-arm
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/routepod-compose
+      IMAGE: ghcr.io/${{ github.repository_owner }}/routepod
     steps:
       - name: Disk before
         run: df -h

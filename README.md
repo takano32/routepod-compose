@@ -15,7 +15,7 @@ VyOS の [EULA](https://vyos.io/eula) 4 は、「VyOS」の名前と「V」の�
 このリポジトリでしたこと。
 
 - **絵：** `LICENSE.artwork` が名指しする `splash.png`（`isolinux/` と grub のもの）は ISO の側の物で、この Dockerfile は ISO から `/live/filesystem.squashfs` と `version.json` しか取り出さないので、イメージに入らない。2026.11.20 の squashfs の一覧（約7万6千行）も見たが、VyOS の絵は1枚も無かった（画像は Debian、git、gitweb、htop、Python、squid、GnuPG、nmap の物だけ）。それでも、ISO の版が上がって入ってきたときに配らないよう、rootfs の段で、名前に `vyos` か `splash` を含む画像を消す（消した物はビルドのログに出る）。
-- **名前：** リポジトリ名（`routepod-compose`）、イメージ名、compose の名前とコンテナ名は `routepod`。イメージの中では、rootfs の段で、利用者に見える製品の名前を RoutePod に替える。替えるのは次のもの（上流の文字列が変わって置き換えが空振りしたら、ビルドが止まる）。
+- **名前：** リポジトリ名は `routepod-compose`、イメージ名、compose の名前、コンテナ名は `routepod`。イメージの中では、rootfs の段で、利用者に見える製品の名前を RoutePod に替える。替えるのは次のもの（上流の文字列が変わって置き換えが空振りしたら、ビルドが止まる）。
   - `/etc/os-release`（`NAME`、`PRETTY_NAME`、`ID=routepod`、`ID_LIKE=debian`。VyOS の窓口の URL は外して、このリポジトリの URL にする）
   - `/etc/issue`（ログイン前の案内）と、起動のたびにそれを書き直す `system_login_banner.py` の既定の文字列
   - ログイン後の案内（`/etc/motd` の元の `default_motd.j2`。V の形の文字の飾りも外す）と、rolling の版で足される注意書き（`motd_vyos_nonproduction.j2`）
@@ -50,7 +50,7 @@ docker compose build --build-arg TAILSCALE_VERSION=v1.106.0
 docker compose build --build-arg ADDONS_EXCLUDE="adguardhome coredns"
 ```
 
-GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版、外す物（`addons_exclude`）、ghcr に置くか（`push`）を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組む（`push` のときは `ghcr.io/<owner>/routepod-compose:<出どころ>-<版>` に置く）。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。`push` を付けないとき（既定）は、組んだイメージをランナーに取り込み、起こさずに中を見るだけ（許諾書、ソースの案内、VyOS の絵が無いこと、足した物が動くこと）。ghcr に置くのは、名前を替えたイメージを確かめてから（上の「VyOS の名前と絵について」）。
+GitHub Actions（`.github/workflows/build.yml`）でも同じことができる。`workflow_dispatch` の入力で ISO の出どころと版、外す物（`addons_exclude`）、ghcr に置くか（`push`）を選び、`ubuntu-24.04-arm` のランナーでディスクを空けてから（`jlumbroso/free-disk-space`、前後で `df -h`）組む（`push` のときは `ghcr.io/<owner>/routepod:<出どころ>-<版>` に置く）。`stream_probe` を付けると、公式 Stream のソースの下見のジョブも回る。`push` を付けないとき（既定）は、組んだイメージをランナーに取り込み、起こさずに中を見るだけ（許諾書、ソースの案内、VyOS の絵が無いこと、足した物が動くこと）。ghcr に置くのは、名前を替えたイメージを確かめてから（上の「VyOS の名前と絵について」）。
 
 ## 組み方
 
@@ -59,10 +59,10 @@ cd ~/opt/routepod-compose
 nice -n 10 docker compose build     # 箱が2コアなので nice で
 ```
 
-イメージは `routepod-compose:community-<版>`。中を起こさずに見るなら、
+イメージは `routepod:community-<版>`。中を起こさずに見るなら、
 
 ```sh
-docker run --rm --entrypoint /bin/sh routepod-compose:community-2026.11.20-0805-rolling -c 'cat /etc/os-release /etc/issue; ls /opt/vyatta; cat /usr/local/share/routepod/addons.txt; tailscale version'
+docker run --rm --entrypoint /bin/sh routepod:community-2026.11.20-0805-rolling -c 'cat /etc/os-release /etc/issue; ls /opt/vyatta; cat /usr/local/share/routepod/addons.txt; tailscale version'
 ```
 
 `docker compose up` はまだしない（下の「まだやっていないこと」）。
@@ -162,7 +162,7 @@ rootfs には、Debian bookworm のパッケージと VyOS が組んだパッケ
 Oracle Cloud A1（aarch64、2コア、11GB、Ubuntu 26.04、Docker 29.10.0）で `nice -n 10 docker compose build`（`VYOS_SOURCE=community`、全部入り）。
 
 - かかった時間は 9分44秒（足すものの元のイメージ17個と ISO 525MB の取得込み）。
-- イメージ（いまの名前で `routepod-compose:community-2026.11.20-0805-rolling`）は 3.13GB（圧縮した中身は 717MB）。2026-11-27 に名前を替えて組み直したときも同じ大きさで、8分08秒（足すものの元のイメージと ISO の取得込み）。内訳は VyOS の rootfs が 1.72GB、足したバイナリが 692MB（`/usr/local/bin` で 660MB。大きいのは zrok2 96MB、sing-box 86MB、coredns 72MB）。
+- イメージ（いまの名前で `routepod:community-2026.11.20-0805-rolling`）は 3.13GB（圧縮した中身は 717MB）。2026-11-27 に名前を替えて組み直したときも同じ大きさで、8分08秒（足すものの元のイメージと ISO の取得込み）。内訳は VyOS の rootfs が 1.72GB、足したバイナリが 692MB（`/usr/local/bin` で 660MB。大きいのは zrok2 96MB、sing-box 86MB、coredns 72MB）。
 - 起こさずに（`--entrypoint /bin/sh`、`--network none`、privileged なし）中を見た：
   - `version.json` は `architecture: arm64`、`VyOS 2026.11.20-0805-rolling`、glibc 2.36（Debian 12 の土台）。
   - `/opt/vyatta` がある、`/config` は `/opt/vyatta/etc/config` へのリンク、`/opt/vyatta/etc/config` は `root:vyattacfg` で setgid、`/usr/bin/sudo` と `passwd` の setuid が残っている（`COPY --from` で持ち主と権限が保たれた）。

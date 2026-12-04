@@ -14,7 +14,7 @@ services:
       args:
         VYOS_SOURCE: ${VYOS_SOURCE:-community}
         COMMUNITY_RELEASE: ${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
-    image: routepod-compose:${VYOS_SOURCE:-community}-${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
+    image: routepod:${VYOS_SOURCE:-community}-${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
     container_name: routepod
     hostname: routepod
     # 公式の Docker の手順どおり（https://docs.vyos.io/en/latest/installation/virtual/docker.html）
