@@ -1,4 +1,4 @@
-# RoutePod（routepod-docker）＝VyOS の rolling（arm64）をもとに、Tailscale などのバイナリを足したもの。
+# RoutePod（routepod-compose）＝VyOS の rolling（arm64）をもとに、Tailscale などのバイナリを足したもの。
 # まだ第1段（イメージを作るところ）まで。起動時の見張りとシリアルコンソールの用意（第2段）が済むまで up しない。
 #
 # host ネットワークは使わない。privileged のルーターが箱の NIC や nftables に触って ssh が切れるのを避けるため、
@@ -14,7 +14,7 @@ services:
       args:
         VYOS_SOURCE: ${VYOS_SOURCE:-community}
         COMMUNITY_RELEASE: ${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
-    image: routepod-docker:${VYOS_SOURCE:-community}-${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
+    image: routepod-compose:${VYOS_SOURCE:-community}-${COMMUNITY_RELEASE:-2026.11.20-0805-rolling}
     container_name: routepod
     hostname: routepod
     # 公式の Docker の手順どおり（https://docs.vyos.io/en/latest/installation/virtual/docker.html）

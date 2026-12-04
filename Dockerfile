@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# RoutePod（routepod-docker）＝arm64 の VyOS の rolling をもとに、Docker で動かすイメージ。
+# RoutePod（routepod-compose）＝arm64 の VyOS の rolling をもとに、Docker で動かすイメージ。
 # VyOS Networks とは無関係。配るイメージには VyOS の名前を出さない（rootfs の段で利用者に見える名前を RoutePod に置き換える。README）。
 #
 #   iso-stream     公式 VyOS Stream のソースから組んだ arm64 の ISO を受け取る（本命。いまは未完成、README「Stream から組む」）
@@ -25,7 +25,7 @@ ARG COMMUNITY_RELEASE=2026.11.20-0805-rolling
 # 取得と展開に使う道具の土台
 ARG BUILDER_IMAGE=debian:trixie-slim
 # イメージの中の os-release と案内に出す、このプロジェクトの場所
-ARG ROUTEPOD_URL=https://github.com/takano32/routepod-docker
+ARG ROUTEPOD_URL=https://github.com/takano32/routepod-compose
 
 # 足すもの。どれも 2026-11-22 時点の最新の安定版で固定する（latest や dev、nightly、rc には頼らない）
 ARG TAILSCALE_VERSION=v1.104.7
